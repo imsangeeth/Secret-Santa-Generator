@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Secret Santa Generator</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        margin: 0;
+        padding: 2rem;
+        background: #0f172a;
+        color: #e5e7eb;
+      }
+      h1 {
+        margin-top: 0;
+      }
+      .card {
+        max-width: 960px;
+        margin: 0 auto;
+        background: #020617;
+        border-radius: 0.75rem;
+        padding: 1.5rem 2rem 2rem;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        border: 1px solid #1f2937;
+      }
+      label {
+        font-weight: 500;
+        display: block;
+        margin-bottom: 0.25rem;
+      }
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        border-radius: 0.5rem;
+        border: 1px solid #4b5563;
+        background: #020617;
+        color: #e5e7eb;
+        padding: 0.75rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+          "Courier New", monospace;
+        font-size: 0.85rem;
+        resize: vertical;
+      }
+      textarea:focus {
+        outline: 2px solid #38bdf8;
+        outline-offset: 1px;
+        border-color: transparent;
+      }
+      button {
+        background: #38bdf8;
+        border: none;
+        border-radius: 999px;
+        padding: 0.6rem 1.4rem;
+        color: #0b1120;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 0.95rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      button:hover {
+        background: #0ea5e9;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1.25rem;
+        margin-bottom: 1.25rem;
+      }
+      .field {
+        margin-bottom: 1rem;
+      }
+      .helper {
+        font-size: 0.8rem;
+        color: #9ca3af;
+        margin-top: 0.2rem;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        font-size: 0.75rem;
+        border-radius: 999px;
+        padding: 0.2rem 0.6rem;
+        background: #111827;
+        border: 1px solid #1f2937;
+        color: #d1d5db;
+      }
+      .status {
+        min-height: 1.2rem;
+        font-size: 0.85rem;
+        margin-top: 0.75rem;
+      }
+      .status.error {
+        color: #fecaca;
+      }
+      .status.success {
+        color: #bbf7d0;
+      }
+      pre.sample {
+        margin: 0.25rem 0 0;
+        font-size: 0.75rem;
+        color: #9ca3af;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 0.5rem;
+        font-size: 0.85rem;
+      }
+      th,
+      td {
+        border: 1px solid #1f2937;
+        padding: 0.4rem 0.6rem;
+        text-align: left;
+      }
+      th {
+        background: #020617;
+      }
+      tbody tr:nth-child(even) {
+        background: #020617;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem">
+        <div>
+          <h1>Secret Santa Generator</h1>
+          <p style="margin-top: 0.25rem; color: #9ca3af; font-size: 0.9rem">
+            Upload CSV and view Secret Santa assignments in a table.
+          </p>
+        </div>
+        <div class="badge">
+          <span style="width: 0.5rem; height: 0.5rem; border-radius: 999px; background: #22c55e"></span>
+          API online
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 1.5rem">
+        <div class="field">
+          <label for="employees">Employees CSV *</label>
+          <input
+            id="employeesFile"
+            type="file"
+            accept=".csv,text/csv"
+            style="margin-bottom: 0.5rem; display: block"
+          />
+          <textarea id="employees" rows="8" spellcheck="false"></textarea>
+          <div class="helper">
+            Required. Columns:
+            <code>Employee_Name,Employee_EmailID</code>
+            <pre class="sample">Employee_Name,Employee_EmailID
+Alice,alice@example.com
+Bob,bob@example.com</pre>
+          </div>
+        </div>
+        <div class="field">
+          <label for="lastYear">Last Year CSV (optional)</label>
+          <input
+            id="lastYearFile"
+            type="file"
+            accept=".csv,text/csv"
+            style="margin-bottom: 0.5rem; display: block"
+          />
+          <textarea id="lastYear" rows="8" spellcheck="false"></textarea>
+          <div class="helper">
+            Optional. Columns:
+            <code>Employee_Name,Employee_EmailID,Secret_Child_Name,Secret_Child_EmailID</code>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem">
+        <button id="generate">
+          <span>Generate assignments</span>
+        </button>
+      </div>
+      <div id="status" class="status"></div>
+
+      <div class="field">
+        <label>Assignments table</label>
+        <div id="tableContainer" class="helper"></div>
+      </div>
+    </div>
+
+    <div
+      id="modal"
+      style="
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.7);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 50;
+      "
+    >
+      <div
+        style="
+          background: #020617;
+          border-radius: 0.75rem;
+          padding: 1.5rem 1.75rem;
+          max-width: 420px;
+          width: 100%;
+          border: 1px solid #b91c1c;
+          box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+        "
+      >
+        <h2 style="margin: 0 0 0.75rem; font-size: 1.1rem; color: #fecaca;">Error</h2>
+        <p id="modalMessage" style="margin: 0 0 1.25rem; font-size: 0.9rem; color: #e5e7eb;"></p>
+        <div style="text-align: right;">
+          <button
+            id="modalClose"
+            style="background: #ef4444; color: #f9fafb; padding: 0.4rem 1rem; border-radius: 999px; border: none; font-size: 0.9rem; font-weight: 500; cursor: pointer;"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const employeesEl = document.getElementById("employees");
+      const lastYearEl = document.getElementById("lastYear");
+      const employeesFileEl = document.getElementById("employeesFile");
+      const lastYearFileEl = document.getElementById("lastYearFile");
+      const generateBtn = document.getElementById("generate");
+      const statusEl = document.getElementById("status");
+      const tableContainer = document.getElementById("tableContainer");
+      const modal = document.getElementById("modal");
+      const modalMessage = document.getElementById("modalMessage");
+      const modalClose = document.getElementById("modalClose");
+
+      function showModal(message) {
+        modalMessage.textContent = message || "";
+        modal.style.display = "flex";
+      }
+
+      function hideModal() {
+        modal.style.display = "none";
+      }
+
+      modalClose.addEventListener("click", hideModal);
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) hideModal();
+      });
+
+      function setStatus(message, kind) {
+        statusEl.textContent = message || "";
+        statusEl.className = "status " + (kind || "");
+        if (kind === "error" && message) {
+          showModal(message);
+        }
+      }
+
+      function renderTableFromCsv(csv) {
+        tableContainer.innerHTML = "";
+        if (!csv.trim()) return;
+
+        const lines = csv.trim().split(/\r?\n/);
+        if (lines.length === 0) return;
+
+        const parseLine = (line) => {
+          const result = [];
+          let current = "";
+          let inQuotes = false;
+          for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') {
+              if (inQuotes && line[i + 1] === '"') {
+                current += '"';
+                i++;
+              } else {
+                inQuotes = !inQuotes;
+              }
+            } else if (ch === "," && !inQuotes) {
+              result.push(current);
+              current = "";
+            } else {
+              current += ch;
+            }
+          }
+          result.push(current);
+          return result;
+        };
+
+        const headers = parseLine(lines[0]);
+        const rows = lines.slice(1).map(parseLine);
+
+        const table = document.createElement("table");
+        const thead = document.createElement("thead");
+        const headerRow = document.createElement("tr");
+        headers.forEach((h) => {
+          const th = document.createElement("th");
+          th.textContent = h;
+          headerRow.appendChild(th);
+        });
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        rows.forEach((row) => {
+          if (row.every((c) => !c)) return;
+          const tr = document.createElement("tr");
+          headers.forEach((_, idx) => {
+            const td = document.createElement("td");
+            td.textContent = row[idx] || "";
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+
+        tableContainer.appendChild(table);
+      }
+
+      function validateHeader(csv, _expectedHeaders, label) {
+        const lines = csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (lines.length === 0) {
+          setStatus(`${label} CSV is empty.`, "error");
+          return false;
+        }
+        // No strict column validation on the client; backend will validate structure.
+        return true;
+      }
+
+      function readFileIntoTextarea(fileInput, textarea, requireCsvExtension, contextLabel, expectedHeaders) {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+
+        if (
+          requireCsvExtension &&
+          !file.name.toLowerCase().endsWith(".csv")
+        ) {
+          fileInput.value = "";
+          textarea.value = "";
+          const label = contextLabel || "this field";
+          setStatus(`Only CSV files are supported for ${label}.`, "error");
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = typeof reader.result === "string" ? reader.result : "";
+          textarea.value = text;
+          if (!validateHeader(text, expectedHeaders, contextLabel || "This")) {
+            fileInput.value = "";
+            textarea.value = "";
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      employeesFileEl.addEventListener("change", () =>
+        readFileIntoTextarea(
+          employeesFileEl,
+          employeesEl,
+          true,
+          "Employees",
+          ["Employee_Name", "Employee_EmailID"]
+        )
+      );
+      lastYearFileEl.addEventListener("change", () =>
+        readFileIntoTextarea(
+          lastYearFileEl,
+          lastYearEl,
+          true,
+          "Last Year",
+          [
+            "Employee_Name",
+            "Employee_EmailID",
+            "Secret_Child_Name",
+            "Secret_Child_EmailID"
+          ]
+        )
+      );
+
+      async function generate() {
+        const employeesCsv = employeesEl.value.trim();
+        const lastYearCsvRaw = lastYearEl.value.trim();
+
+        if (!employeesCsv) {
+          setStatus("Employees CSV is required.", "error");
+          return;
+        }
+
+        if (
+          !validateHeader(
+            employeesCsv,
+            ["Employee_Name", "Employee_EmailID"],
+            "Employees"
+          )
+        ) {
+          return;
+        }
+
+        let lastYearCsv = undefined;
+        if (lastYearCsvRaw) {
+          if (
+            !validateHeader(
+              lastYearCsvRaw,
+              [
+                "Employee_Name",
+                "Employee_EmailID",
+                "Secret_Child_Name",
+                "Secret_Child_EmailID"
+              ],
+              "Last Year"
+            )
+          ) {
+            return;
+          }
+          lastYearCsv = lastYearCsvRaw;
+        }
+
+        generateBtn.disabled = true;
+        setStatus("Generating assignments…", "");
+
+        try {
+          const res = await fetch("/api/secret-santa", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ employeesCsv, lastYearCsv })
+          });
+
+          const data = await res.json();
+
+          if (!res.ok) {
+            setStatus(
+              (data && (data.message || data.code)) || "Request failed.",
+              "error"
+            );
+            tableContainer.innerHTML = "";
+            return;
+          }
+
+          const csv = data.outputCsv || "";
+          renderTableFromCsv(csv);
+          setStatus("Assignments generated successfully.", "success");
+        } catch (err) {
+          console.error(err);
+          setStatus("Network or server error. See console for details.", "error");
+          tableContainer.innerHTML = "";
+        } finally {
+          generateBtn.disabled = false;
+        }
+      }
+
+      generateBtn.addEventListener("click", generate);
+    </script>
+  </body>
+  </html>
+
